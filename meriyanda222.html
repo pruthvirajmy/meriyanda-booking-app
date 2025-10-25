@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meriyanda Booking Calculator</title>
+<style>
+  body{font-family:Arial,sans-serif;background:#0a0a0a;color:#f7f7f7;margin:0;padding:0;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;}
+  .card{background:#1a1a1a;border-radius:16px;padding:24px;width:360px;margin:20px auto;box-shadow:0 10px 30px rgba(255,255,255,0.1);animation:fadeIn 1s ease-in;}
+  h1{text-align:center;font-size:22px;margin-bottom:20px;color:#f7f7f7;animation:slideDown 0.8s ease-in;}
+  label{display:block;margin-top:12px;font-size:14px;color:#ddd;}
+  select,input{width:100%;padding:8px;border-radius:8px;border:1px solid #555;background:#222;color:#f7f7f7;margin-top:4px;transition:0.3s;}
+  select:hover,input:hover{border-color:#f7f7f7;}
+  button{width:100%;background:#f7f7f7;color:#1a1a1a;padding:12px;margin-top:16px;border:none;border-radius:10px;font-size:16px;cursor:pointer;transition:0.3s, transform 0.3s;}
+  button:hover{background:#ddd;transform:scale(1.05);}
+  .room{border:1px solid #444;padding:12px;border-radius:10px;margin-top:12px;animation:fadeInUp 0.5s ease-in;}
+  .row{display:flex;flex-direction:column;gap:8px;}
+  .col{display:flex;flex-direction:column;}
+  pre{background:#111;padding:12px;border-radius:10px;overflow:auto;margin-top:12px;font-size:14px;color:#f7f7f7;animation:fadeIn 1s ease-in;}
+  .muted{color:#aaa;font-size:12px;margin-top:4px;}
+  @media (min-width: 400px){.card{width:360px;}}
+  @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+  @keyframes slideDown{from{opacity:0;transform:translateY(-20px);}to{opacity:1;transform:translateY(0);}}
+  @keyframes fadeInUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Meriyanda Booking Calculator</h1>
+
+  <div class="row">
+    <label>Room Type</label>
+    <select id="roomType">
+      <option>Planters Cottage</option>
+      <option>Kings Villa</option>
+      <option>Queens Villa</option>
+    </select>
+
+    <label>Number of Nights</label>
+    <input type="number" id="nights" min="1" value="1">
+
+    <label>Check-in Day</label>
+    <select id="checkin">
+      <option>Sunday</option>
+      <option>Monday</option>
+      <option>Tuesday</option>
+      <option>Wednesday</option>
+      <option>Thursday</option>
+      <option>Friday</option>
+      <option>Saturday</option>
+    </select>
+
+    <label>Number of Rooms</label>
+    <input type="number" id="rooms" min="1" value="1">
+
+    <label>Tax %</label>
+    <input type="number" id="tax" value="18" min="0">
+
+    <label>Discount %</label>
+    <input type="number" id="discount" value="0" min="0" max="100">
+
+    <button id="buildRooms">Build Room Inputs</button>
+  </div>
+
+  <div id="roomsGrid"></div>
+  <button id="calculate" style="margin-top:12px;">Calculate Total</button>
+  <pre id="summary">(Results appear here)</pre>
+</div>
+
+<script>
+function getRoomPrice(roomType, dayType){
+  if(roomType === 'Kings Villa') return 30000;
+  if(roomType === 'Queens Villa') return 15000;
+  return dayType === 'weekend' ? 12000 : 8500;
+}
+function dayTypeFromName(day){
+  return (day.toLowerCase() === 'friday' || day.toLowerCase() === 'saturday') ? 'weekend' : 'weekday';
+}
+function extraPriceForAge(age){
+  age = Number(age);
+  if(age < 6) return 0;
+  if(age >= 6 && age <= 12) return 1500;
+  return 3000;
+}
+
+const roomsGrid = document.getElementById('roomsGrid');
+const buildBtn = document.getElementById('buildRooms');
+const calcBtn = document.getElementById('calculate');
+
+buildBtn.addEventListener('click',()=>{
+  roomsGrid.innerHTML='';
+  const rooms = Number(document.getElementById('rooms').value);
+  const roomType = document.getElementById('roomType').value;
+  const maxRooms = roomType==='Kings Villa'||roomType==='Queens Villa'?1:7;
+  const roomCount = rooms>maxRooms?maxRooms:rooms;
+  document.getElementById('rooms').value=roomCount;
+
+  for(let i=0;i<roomCount;i++){
+    const div=document.createElement('div');
+    div.className='room';
+    div.innerHTML=`<strong>Room ${i+1}</strong>
+      <label>Adults (13+)</label><select class='adults'>${[...Array(6).keys()].map(x=>`<option>${x}</option>`).join('')}</select>
+      <label>Children (6-12)</label><select class='child'>${[...Array(6).keys()].map(x=>`<option>${x}</option>`).join('')}</select>
+      <label>Infants (<6)</label><select class='infant'>${[...Array(6).keys()].map(x=>`<option>${x}</option>`).join('')}</select>
+      <label>Extra Guests Ages (comma separated)</label><input type='text' class='extraAges' placeholder='e.g., 13,14,7'>`;
+    roomsGrid.appendChild(div);
+  }
+});
+
+calcBtn.addEventListener('click',()=>{
+  const roomType=document.getElementById('roomType').value;
+  const nights=Number(document.getElementById('nights').value);
+  const checkin=document.getElementById('checkin').value;
+  const rooms=Number(document.getElementById('rooms').value);
+  const tax=Number(document.getElementById('tax').value);
+  const discount=Number(document.getElementById('discount').value);
+
+  const days=[];
+  const order=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  let idx=order.indexOf(checkin);
+  for(let i=0;i<nights;i++) days.push(order[(idx+i)%7]);
+
+  let totalRoomPrice=0;
+  for(const d of days){
+    const dt=dayTypeFromName(d);
+    const price=getRoomPrice(roomType,dt);
+    totalRoomPrice+=price+price*tax/100;
+  }
+  totalRoomPrice*=rooms;
+  const roomAfterDiscount=totalRoomPrice*(1-discount/100);
+
+  const included=roomType==='Kings Villa'?4:2;
+  let totalExtra=0;
+  let totalGuests=0;
+  const roomBoxes=roomsGrid.querySelectorAll('.room');
+  roomBoxes.forEach(box=>{
+    const adults=Number(box.querySelector('.adults').value);
+    const child=Number(box.querySelector('.child').value);
+    const infant=Number(box.querySelector('.infant').value);
+    const total=adults+child+infant;
+    totalGuests+=total;
+
+    const extraAgesInput = box.querySelector('.extraAges').value.trim();
+    if(extraAgesInput){
+      const ages = extraAgesInput.split(',').map(a=>Number(a.trim()));
+      ages.forEach(a=>{
+        const ex=extraPriceForAge(a);
+        totalExtra+=(ex+ex*tax/100)*nights;
+      });
+    }
+  });
+
+  const finalTotal=roomAfterDiscount+totalExtra;
+  document.getElementById('summary').textContent=`Room Type: ${roomType}\nRooms: ${rooms}\nNights: ${nights}\nDays: ${days.join(', ')}\nTotal Guests: ${totalGuests}\nRoom Charges (after tax): ₹${totalRoomPrice.toFixed(2)}\nDiscount: ₹${(totalRoomPrice-roomAfterDiscount).toFixed(2)}\nExtra Guest Charges: ₹${totalExtra.toFixed(2)}\n\nTOTAL PAYABLE: ₹${finalTotal.toFixed(2)}`;
+});
+</script>
+</body>
+</html>
